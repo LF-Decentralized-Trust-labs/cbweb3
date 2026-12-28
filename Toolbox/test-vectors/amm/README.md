@@ -1,6 +1,6 @@
 # Scenario B — Hub-and-Spoke Settlement — Test Vectors
 
-**76 vectors in 5 files** against
+**85 vectors in 5 files** against
 [`../../contracts/amm/openapi_amm_v2.3.0.yaml`](../../contracts/amm/openapi_amm_v2.3.0.yaml)
 (52 paths / 59 operations, 12 of them public).
 
@@ -20,7 +20,7 @@ spoke, and the unspent slippage buffer is returned as a separate residue leg.
 | `amm_registry_vectors.json` | credential-free discovery, hub currency and pair registries | 8 | 6 | 2 | **16** |
 | `amm_swap_vectors.json` | quotes, cross-currency swap, settlement and residue verification | 6 | 9 | 2 | **17** |
 | `amm_bridge_vectors.json` | lock-mint, burn-unlock, liquidity commits, hub reconciliation | 8 | 6 | 1 | **15** |
-| `amm_governance_vectors.json` | circuit breaker, transfer limits, oversight disclosure, sovereign add | 10 | 6 | 1 | **17** |
+| `amm_governance_vectors.json` | circuit breaker, transfer limits, oversight disclosure, sovereign add | 10 | 13 | 3 | **26** |
 
 `amm_governance_vectors.json` is an addition beyond the realignment plan's manifest: the
 governance, oversight and sovereign-liquidity surface carries the platform's cleanest

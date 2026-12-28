@@ -12,7 +12,7 @@ Everything here is derived from the three published contracts:
 | `contracts/pvp/openapi_pvp_v2.3.0.yaml` | A — single-ledger, spoke-to-spoke | [`pvp/`](pvp/) |
 | `contracts/amm/openapi_amm_v2.3.0.yaml` | B — hub-and-spoke, International Hub | [`amm/`](amm/) |
 
-**140 vectors in 9 files** — 66 happy-path, 61 error, 13 edge-case.
+**149 vectors in 9 files** — 66 happy-path, 68 error, 15 edge-case.
 
 | File | Covers | hp | err | edge | total |
 |---|---|---|---|---|---|
@@ -24,8 +24,8 @@ Everything here is derived from the three published contracts:
 | `amm/amm_registry_vectors.json` | credential-free discovery, currency and pair registries | 8 | 6 | 2 | **16** |
 | `amm/amm_swap_vectors.json` | quotes, cross-currency swap, residue reconciliation | 6 | 9 | 2 | **17** |
 | `amm/amm_bridge_vectors.json` | lock-mint, burn-unlock, liquidity commits, reconciliation | 8 | 6 | 1 | **15** |
-| `amm/amm_governance_vectors.json` | circuit breaker, transfer limits, oversight disclosure | 10 | 6 | 1 | **17** |
-| **Total** | | **66** | **61** | **13** | **140** |
+| `amm/amm_governance_vectors.json` | circuit breaker, transfer limits, oversight disclosure | 10 | 13 | 3 | **26** |
+| **Total** | | **66** | **68** | **15** | **149** |
 
 ---
 
@@ -48,7 +48,7 @@ Two further CI gates apply to this directory:
 * **`tools/validate_artifact_paths.py`** — every `input.path` + `input.method` must resolve to a
   real path and method in one of the three contracts. It expands `pathParams` into `path` first,
   and enforces the convention in both directions: a `{placeholder}` with no `pathParams` entry
-  fails, and so does a `pathParams` entry naming no placeholder. All 140 vectors pass this today.
+  fails, and so does a `pathParams` entry naming no placeholder. All 149 vectors pass this today.
 * **`tools/verify_hashlocks.py`** — recomputes every documented secret/hash-lock pair. The only
   pair in this directory is the `syntheticSecrets` block of `pvp/pvp_htlc_vectors.json`; see
   [`pvp/README.md`](pvp/README.md) for its shape and its derivation rule.
