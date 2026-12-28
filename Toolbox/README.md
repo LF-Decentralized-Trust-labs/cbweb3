@@ -390,8 +390,8 @@ happen** under specific conditions.
 | `amm/amm_registry_vectors.json` | Scenario B discovery | 16 | 8 happy-path, 6 error, 2 edge-case |
 | `amm/amm_swap_vectors.json` | Scenario B quote and swap | 17 | 6 happy-path, 9 error, 2 edge-case |
 | `amm/amm_bridge_vectors.json` | Scenario B bridge | 15 | 8 happy-path, 6 error, 1 edge-case |
-| `amm/amm_governance_vectors.json` | Scenario B governance and oversight | 17 | 10 happy-path, 6 error, 1 edge-case |
-| **Total** | | **140** | **66 happy-path, 61 error, 13 edge-case** |
+| `amm/amm_governance_vectors.json` | Scenario B governance and oversight | 26 | 10 happy-path, 13 error, 3 edge-case |
+| **Total** | | **149** | **66 happy-path, 68 error, 15 edge-case** |
 
 #### How to validate an implementation
 

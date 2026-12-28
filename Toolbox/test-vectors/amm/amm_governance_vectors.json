@@ -143,6 +143,122 @@
       "notes": "A limit id that does not exist at all is 404 on the same route. The 403 declared on this operation is the role gate, not the ownership check — three distinct refusals, three different codes."
     },
     {
+      "id": "limits-err-03",
+      "title": "Creating a transfer limit without max_amount is 400",
+      "description": "max_amount is the only required property on CreateTransferLimitRequest; omitting it fails request validation.",
+      "category": "error",
+      "preconditions": {
+        "session": "central_bank cookie"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/governance/transfer-limits",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cookie": "access_token={{CB_A_ACCESS_TOKEN}}"
+        },
+        "body": {
+          "participant_id": "bank-a",
+          "currency": "BRL"
+        }
+      },
+      "expectedOutput": {
+        "status": 400,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "max_amount is the only required field checked by CreateTransferLimit; omitting it or sending malformed JSON returns 400."
+    },
+    {
+      "id": "limits-err-04",
+      "title": "Creating a transfer limit without the session cookie is 401",
+      "description": "Governance writes require the access_token HttpOnly cookie; unauthenticated requests are rejected.",
+      "category": "error",
+      "preconditions": {
+        "session": "none"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/governance/transfer-limits",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "participant_id": "bank-a",
+          "currency": "BRL",
+          "max_amount": "100000.00"
+        }
+      },
+      "expectedOutput": {
+        "status": 401,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "Transfer-limit routes declare CookieAuth only (no BearerAuth alternative)."
+    },
+    {
+      "id": "limits-err-05",
+      "title": "Deleting an unknown transfer limit id is 404",
+      "description": "Deleting a transfer limit id that does not exist for this Central Bank returns 404.",
+      "category": "error",
+      "preconditions": {
+        "session": "central_bank cookie",
+        "limitExists": false
+      },
+      "input": {
+        "method": "DELETE",
+        "path": "/api/v2/governance/transfer-limits/{id}",
+        "pathParams": {
+          "id": "tl-00000000"
+        },
+        "headers": {
+          "Cookie": "access_token={{CB_A_ACCESS_TOKEN}}"
+        }
+      },
+      "expectedOutput": {
+        "status": 404,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "The delivered transferLimitRepository.Delete filters by both limit_id and central_bank_id and returns gorm.ErrRecordNotFound (HTTP 404) when no matching row exists."
+    },
+    {
+      "id": "limits-edge-01",
+      "title": "Create a spoke-wide transfer limit omitting participant_id and currency",
+      "description": "Only max_amount is required; empty participant_id applies to all participants on the spoke, and omitted currency defaults to the gateway's sovereign currency when FIAT_SYMBOL or NATIVE_ASSET_SYMBOL is configured.",
+      "category": "edge-case",
+      "preconditions": {
+        "session": "cookie carrying the central_bank realm role",
+        "gatewaySovereignCurrencyConfigured": true
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/governance/transfer-limits",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cookie": "access_token={{CB_A_ACCESS_TOKEN}}"
+        },
+        "body": {
+          "max_amount": "500000.00"
+        }
+      },
+      "expectedOutput": {
+        "status": 201,
+        "body": {
+          "limit_id": "{{NON_EMPTY_STRING}}",
+          "central_bank_id": "{{NON_EMPTY_STRING}}",
+          "participant_id": "",
+          "currency": "{{NON_EMPTY_STRING}}",
+          "max_amount": "{{NON_EMPTY_STRING}}",
+          "is_active": true
+        }
+      },
+      "notes": "On a configured Central Bank gateway, CreateTransferLimit substitutes h.sovereignCurrency (FIAT_SYMBOL, falling back to NATIVE_ASSET_SYMBOL) when currency is omitted; currency remains empty only if neither env var is set. Note: delivered transferLimitRepository.Create echoes max_amount verbatim ('500000.00') and converts via humanToWei at enforcement time in TransferLimitChecker, whereas openapi_amm_v2.3.0.yaml and limits-hp-01 document wei output; max_amount uses {{NON_EMPTY_STRING}} here until that divergence is reconciled."
+    },
+    {
       "id": "breaker-hp-01",
       "title": "Pause a pair 1-of-N — a request body the platform declares nowhere",
       "description": "Any single Central Bank can halt a pair. Resuming takes two.",
@@ -293,6 +409,63 @@
         }
       },
       "notes": "Undeclared upstream. Every other circuit-breaker failure returns a bare {error}, so this is the only one a client can branch on programmatically."
+    },
+    {
+      "id": "breaker-err-03",
+      "title": "Pausing the circuit breaker without the session cookie is 401",
+      "description": "Mutating circuit-breaker routes require CookieAuth, unlike the public status endpoint.",
+      "category": "error",
+      "preconditions": {
+        "session": "none"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/governance/circuit-breaker/pause",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "pair": "{{PAIR_ID_FROM_LISTPAIRS}}",
+          "bank_id": "cb-a",
+          "reason_code": "SETTLEMENT_ANOMALY"
+        }
+      },
+      "expectedOutput": {
+        "status": 401,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "GET /api/v2/governance/circuit-breaker/status is public (security: []); pause, resume-request and resume-sign all require CookieAuth plus the central_bank role."
+    },
+    {
+      "id": "breaker-err-04",
+      "title": "Proposing a resume on a pair that is already LIVE is 422",
+      "description": "The AMM contract guards proposeResume with whenPaused, so proposing a resume on a LIVE pair reverts on-chain and the handler returns 422.",
+      "category": "error",
+      "preconditions": {
+        "session": "central_bank cookie",
+        "breakerState": "LIVE"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/governance/circuit-breaker/resume-request",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cookie": "access_token={{CB_A_ACCESS_TOKEN}}"
+        },
+        "body": {
+          "pair": "{{PAIR_ID_FROM_LISTPAIRS}}",
+          "bank_id": "cb-a"
+        }
+      },
+      "expectedOutput": {
+        "status": 422,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "AutomatedMarketMaker.proposeResume requires whenPaused; the revert propagates through CircuitBreakerService.ProposeResume to HTTP 422 with a bare {error} body. Assert on status code only."
     },
     {
       "id": "breaker-edge-01",
@@ -473,6 +646,92 @@
         }
       },
       "notes": "An EMPTY identifier is 400 rather than 404 on the same route."
+    },
+    {
+      "id": "disclosure-err-03",
+      "title": "Opening a disclosure request without reason_code is 400",
+      "description": "The handler checks tx_ref, requestor_id and reason_code up front; omitting any one returns 400.",
+      "category": "error",
+      "preconditions": {
+        "session": "cookie carrying the central_bank or ROLE_SUPERVISOR role"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/oversight/disclosure-request",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cookie": "access_token={{CB_A_ACCESS_TOKEN}}"
+        },
+        "body": {
+          "tx_ref": "0xabcd1234ef567890abcd1234ef567890abcd1234ef567890abcd1234ef567890",
+          "requestor_id": "cb-a"
+        }
+      },
+      "expectedOutput": {
+        "status": 400,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "Undeclared upstream; published under x-cbweb3-source: implementation-observed. Assert on status code only."
+    },
+    {
+      "id": "disclosure-err-04",
+      "title": "Opening a disclosure request without the session cookie is 401",
+      "description": "Disclosure mutations require CookieAuth (central_bank or ROLE_SUPERVISOR role), unlike the public status read.",
+      "category": "error",
+      "preconditions": {
+        "session": "none"
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/oversight/disclosure-request",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "tx_ref": "0xabcd1234ef567890abcd1234ef567890abcd1234ef567890abcd1234ef567890",
+          "requestor_id": "cb-a",
+          "reason_code": "AML_ALERT"
+        }
+      },
+      "expectedOutput": {
+        "status": 401,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "GET /api/v2/oversight/disclosure-status/{requestID} is public, while disclosure-request and disclosure-sign both require CookieAuth plus exact role match on central_bank or ROLE_SUPERVISOR."
+    },
+    {
+      "id": "disclosure-edge-01",
+      "title": "A duplicate signature from the same signer_id is rejected with 422",
+      "description": "Quorum (2) requires two distinct signing authorities; the same signer cannot satisfy quorum by signing twice.",
+      "category": "edge-case",
+      "preconditions": {
+        "session": "cookie carrying the central_bank or ROLE_SUPERVISOR role",
+        "requestState": "PENDING",
+        "signerHasAlreadySigned": true
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v2/oversight/disclosure-sign",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cookie": "access_token={{SUPERVISOR_ACCESS_TOKEN}}"
+        },
+        "body": {
+          "request_id": "{{DISCLOSURE_REQUEST_ID}}",
+          "signer_id": "supervisor-1"
+        }
+      },
+      "expectedOutput": {
+        "status": 422,
+        "body": {
+          "error": "{{NON_EMPTY_STRING}}"
+        }
+      },
+      "notes": "Shares the 422 status with expired, unknown, and non-PENDING disclosure requests (disclosure-err-01) and carries no machine-readable error code. Re-read GET /api/v2/oversight/disclosure-status/{requestID} to inspect quorum_reached and state."
     },
     {
       "id": "sovereign-hp-01",
