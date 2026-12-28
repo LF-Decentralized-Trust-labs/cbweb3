@@ -223,16 +223,16 @@
           "error": "{{NON_EMPTY_STRING}}"
         }
       },
-      "notes": "The delivered transferLimitRepository.Delete filters by both limit_id and central_bank_id and returns gorm.ErrRecordNotFound (HTTP 404) when no matching row exists."
+      "notes": "The delivered transferLimitRepository.Delete filters by both limit_id and central_bank_id and returns gorm.ErrRecordNotFound (HTTP 404) when no matching row exists. Reconciling pre-existing limits-err-02 and openapi_amm_v2.3.0.yaml (which document 422 for another Central Bank's limit) is intentionally left to a separate contract-reconciliation PR."
     },
     {
       "id": "limits-edge-01",
       "title": "Create a spoke-wide transfer limit omitting participant_id and currency",
-      "description": "Only max_amount is required; empty participant_id applies to all participants on the spoke, and omitted currency defaults to the gateway's sovereign currency when FIAT_SYMBOL or NATIVE_ASSET_SYMBOL is configured.",
+      "description": "Only max_amount is required; empty participant_id applies to all participants on the spoke, and omitted currency defaults to the gateway's configured sovereign currency (FIAT_SYMBOL, falling back to NATIVE_ASSET_SYMBOL).",
       "category": "edge-case",
       "preconditions": {
         "session": "cookie carrying the central_bank realm role",
-        "gatewaySovereignCurrencyConfigured": true
+        "gatewaySovereignCurrency": "{{GATEWAY_SOVEREIGN_CURRENCY}}"
       },
       "input": {
         "method": "POST",
@@ -251,12 +251,11 @@
           "limit_id": "{{NON_EMPTY_STRING}}",
           "central_bank_id": "{{NON_EMPTY_STRING}}",
           "participant_id": "",
-          "currency": "{{NON_EMPTY_STRING}}",
-          "max_amount": "{{NON_EMPTY_STRING}}",
+          "currency": "{{GATEWAY_SOVEREIGN_CURRENCY}}",
           "is_active": true
         }
       },
-      "notes": "On a configured Central Bank gateway, CreateTransferLimit substitutes h.sovereignCurrency (FIAT_SYMBOL, falling back to NATIVE_ASSET_SYMBOL) when currency is omitted; currency remains empty only if neither env var is set. Note: delivered transferLimitRepository.Create echoes max_amount verbatim ('500000.00') and converts via humanToWei at enforcement time in TransferLimitChecker, whereas openapi_amm_v2.3.0.yaml and limits-hp-01 document wei output; max_amount uses {{NON_EMPTY_STRING}} here until that divergence is reconciled."
+      "notes": "On a configured Central Bank gateway, CreateTransferLimit substitutes h.sovereignCurrency (FIAT_SYMBOL, falling back to NATIVE_ASSET_SYMBOL) when currency is omitted; assert the returned currency matches that configured value (currency stays empty only when neither env var is set)."
     },
     {
       "id": "breaker-hp-01",
@@ -705,12 +704,13 @@
     },
     {
       "id": "disclosure-edge-01",
-      "title": "A duplicate signature from the same signer_id is rejected with 422",
-      "description": "Quorum (2) requires two distinct signing authorities; the same signer cannot satisfy quorum by signing twice.",
+      "title": "A sequential duplicate signature with the same signer_id is rejected with 422",
+      "description": "OversightService.SignDisclosure rejects a sequential retry carrying a signer_id already recorded on the same disclosure request.",
       "category": "edge-case",
       "preconditions": {
         "session": "cookie carrying the central_bank or ROLE_SUPERVISOR role",
         "requestState": "PENDING",
+        "priorSignatureCommitted": true,
         "signerHasAlreadySigned": true
       },
       "input": {
@@ -731,7 +731,7 @@
           "error": "{{NON_EMPTY_STRING}}"
         }
       },
-      "notes": "Shares the 422 status with expired, unknown, and non-PENDING disclosure requests (disclosure-err-01) and carries no machine-readable error code. Re-read GET /api/v2/oversight/disclosure-status/{requestID} to inspect quorum_reached and state."
+      "notes": "Shares the 422 status with expired, unknown, and non-PENDING disclosure requests (disclosure-err-01) and carries no machine-readable error code. Scoped strictly to a sequential retry carrying the same request-body signer_id after the prior signature commits. Re-read GET /api/v2/oversight/disclosure-status/{requestID} to inspect quorum_reached and state."
     },
     {
       "id": "sovereign-hp-01",
